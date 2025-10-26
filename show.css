@@ -1,0 +1,109 @@
+.loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100px;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+		.hidden{ display: none!important;}
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .chart-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .chart-box {
+            position: relative;
+            width: calc(32.33% - 4px);
+            min-width: 400px;
+            height: 400px;
+            background-color: #252525;
+            border-radius: 3px;
+            padding: 5px;
+            overflow: hidden;
+            border: 1px solid #333;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+            padding-right: 20px;
+            height: 24px;
+        }
+        .symbol-info {
+            display: flex;
+            align-items: center;
+        }
+        .symbol-name {
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 6px;
+            cursor: pointer;
+            color: #0ecb81;
+        }
+        .symbol-name:hover {
+            text-decoration: underline;
+        }
+        .price {
+            font-size: 12px;
+        }
+        .price-up {
+            color: #0ecb81;
+        }
+        .price-down {
+            color: #f6465d;
+        }
+        .time-intervals {
+            display: flex;
+            gap: 2px;
+        }
+        .interval-btn {
+            padding: 1px 3px;
+            font-size: 10px;
+            background-color: #333;
+            border: none;
+            border-radius: 2px;
+            color: #e0e0e0;
+            cursor: pointer;
+        }
+        .interval-btn.active {
+            background-color: #3498db;
+            font-weight: bold;
+        }
+        .interval-btn:hover {
+            background-color: #474747;
+        }
+        .chart-content {
+            width: 100%;
+            height: calc(100% - 29px);
+        }
+        .error-message {
+            color: #f6465d;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .modal-content {
+            background-color: #252525;
+            color: #e0e0e0;
+        }
+        .modal-header {
+            border-bottom: 1px solid #333;
+        }
+        .modal-body {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .btn-close {
+            filter: invert(1);
+        }

@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3of5-连续长上影线</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+	<link rel="stylesheet" href="show.css" />
+    <style>
+        :root {
+            --bg-primary: #121212;
+            --bg-secondary: #1e1e1e;
+            --bg-tertiary: #2d2d2d;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --accent-primary: #007bff;
+            --accent-hover: #0056b3;
+            --positive: #28a745;
+            --negative: #dc3545;
+            --border-color: #444444;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background-color: var(--bg-secondary);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+        }
+        
+        .morphology-desc {
+            background-color: rgba(0, 123, 255, 0.1);
+            padding: 20px;
+            border-radius: 6px;
+            margin: 15px 0;
+            border-left: 4px solid var(--accent-primary);
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background-color: var(--bg-tertiary);
+            border-radius: 6px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 200px;
+        }
+        
+        label {
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: var(--text-secondary);
+        }
+        
+        select, button, input {
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+        
+        button {
+            background: linear-gradient(135deg, var(--accent-primary), #0056b3);
+            color: white;
+            cursor: pointer;
+            border: none;
+            font-weight: 600;
+        }
+        
+        button:hover {
+            background: linear-gradient(135deg, var(--accent-hover), #004085);
+        }
+        
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .progress-container {
+            margin: 20px 0;
+            background-color: var(--bg-tertiary);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: linear-gradient(90deg, var(--accent-primary), #0056b3);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        
+        .status {
+            margin: 15px 0;
+            padding: 12px;
+            background-color: var(--bg-tertiary);
+            border-radius: 4px;
+            border-left: 4px solid var(--accent-primary);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+        
+        th, td {
+            padding: 14px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        th {
+            background-color: var(--bg-tertiary);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        
+        .positive {
+            color: var(--positive);
+            font-weight: 600;
+        }
+        
+        .negative {
+            color: var(--negative);
+            font-weight: 600;
+        }
+        
+        .results-info {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: var(--bg-tertiary);
+            border-radius: 6px;
+            font-weight: bold;
+        }
+        
+        .symbol-link {
+            color: var(--accent-primary);
+            text-decoration: none;
+        }
+        
+        .symbol-link:hover {
+            text-decoration: underline;
+        }
+        
+        .error {
+            color: var(--negative);
+            background-color: rgba(220, 53, 69, 0.1);
+            padding: 12px 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+            border-left: 4px solid var(--negative);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="morphology-desc">
+            <strong>筛选条件说明：</strong>
+            <p>识别连续5根K线abcde形态，其中：</p>
+            <ul>
+                <li>abcde五根K线中成交量最高的值大于"a前面第5根到a前面第10根"的平均值的5倍</li>
+                <li>abcde中至少有3根存在较长的上影线</li>
+                <li>整体涨幅要求：(e的收盘价 - a的开盘价)/a的开盘价 > 2%</li>
+                <li>长上影线形态通常表示上涨过程中遇到阻力但最终保持上涨趋势[1,2](@ref)</li>
+            </ul>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="klineInterval">K线尺度</label>
+                <select id="klineInterval">
+                    <option value="1m">1分钟</option>
+                    <option value="5m" selected>5分钟</option>
+                    <option value="15m">15分钟</option>
+                    <option value="30m">30分钟</option>
+                    <option value="1h">1小时</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="klineLimit">分析K线根数</label>
+                <input type="number" id="klineLimit" min="10" max="300" value="200">
+            </div>
+            
+            <div class="control-group">
+                <label for="minShadowCount">最小长上影线数</label>
+                <input type="number" id="minShadowCount" min="3" max="5" value="3">
+            </div>
+            
+            <div class="control-group">
+                <label for="speedOption">筛选速度</label>
+                <select id="speedOption">
+                    <option value="fast" selected>快速</option>
+                    <option value="medium">中速</option>
+                    <option value="slow">慢速</option>
+                </select>
+            </div>
+            
+            
+        </div>
+		<div>
+			    <button id="startBtn">开始筛选</button>
+			    <button id="stopBtn" disabled>停止筛选</button>
+				<button id="chart">K线图</button>
+		</div>
+        
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        
+        <div class="status" id="status">准备就绪，请点击"开始筛选"按钮</div>
+        
+        <div id="errorContainer"></div>
+        
+        <div class="results-info" id="resultsInfo" style="display: none;"></div>
+        
+        <div style="overflow-x: auto;">
+            <table id="resultsTable" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>交易对</th>
+                        <th>当前价格</th>
+                        <th>总涨幅</th>
+                        <th>长上影线数</th>
+                        <th>成交量倍数</th>
+                        <th>形态强度</th>
+                        <th>开始时间</th>
+                        <th>结束时间</th>
+                        <th>最后更新</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+   <div id="loadingIndicator" class="loadin"></div>
+   	<div class="chart-container" id="chartContainer"></div>
+   <script src="show.js"></script>
+	<script>
+        // 全局变量
+        let isScanning = false;
+        let scannedCount = 0;
+        let totalSymbols = 0;
+        
+        // 币安API基础URL
+        const BINANCE_FUTURES_API = 'https://fapi.binance.com/fapi/v1';
+        
+        // 显示错误信息
+        function showError(message) {
+            $('#errorContainer').html(`<div class="error">${message}</div>`);
+        }
+        
+        // 更新进度条
+        function updateProgress(completed, total) {
+            const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+            $('#progressBar').css('width', percentage + '%');
+        }
+        
+        // 更新状态信息
+        function updateStatus(message) {
+            $('#status').text(message);
+        }
+        
+        // 获取币安永续合约交易对列表
+        async function fetchFuturesSymbols() {
+            try {
+                updateStatus('正在获取永续合约列表...');
+                const response = await $.ajax({
+                    url: `${BINANCE_FUTURES_API}/exchangeInfo`,
+                    method: 'GET',
+                    timeout: 10000
+                });
+                
+                const symbols = response.symbols
+                    .filter(symbol => symbol.quoteAsset === 'USDT' && symbol.status === 'TRADING')
+                    .map(symbol => symbol.symbol);
+                
+                updateStatus(`找到 ${symbols.length} 个USDT永续合约`);
+                return symbols;
+            } catch (error) {
+                showError('获取合约列表失败: ' + error.message);
+                return [];
+            }
+        }
+        
+        // 获取K线数据
+        async function fetchKlineData(symbol, interval, limit = 200) {
+            try {
+                const response = await $.ajax({
+                    url: `${BINANCE_FUTURES_API}/klines`,
+                    method: 'GET',
+                    data: { symbol, interval, limit },
+                    timeout: 15000
+                });
+                
+                return response.map(kline => ({
+                    timestamp: kline[0],
+                    open: parseFloat(kline[1]),
+                    high: parseFloat(kline[2]),
+                    low: parseFloat(kline[3]),
+                    close: parseFloat(kline[4]),
+                    volume: parseFloat(kline[5])
+                }));
+            } catch (error) {
+                console.warn(`获取 ${symbol} K线数据失败:`, error);
+                return null;
+            }
+        }
+        
+        // 获取24小时行情
+        async function fetch24hrTicker(symbol) {
+            try {
+                const response = await $.ajax({
+                    url: `${BINANCE_FUTURES_API}/ticker/24hr`,
+                    method: 'GET',
+                    data: { symbol },
+                    timeout: 5000
+                });
+                
+                return {
+                    price: parseFloat(response.lastPrice),
+                    priceChangePercent: parseFloat(response.priceChangePercent)
+                };
+            } catch (error) {
+                return null;
+            }
+        }
+        
+        // 计算K线涨跌幅
+        function calculateChange(kline) {
+            return ((kline.close - kline.open) / kline.open) * 100;
+        }
+        
+        // 计算上影线强度（修复Infinity问题）
+        function calculateUpperShadowStrength(kline) {
+            const change = calculateChange(kline);
+            const minBody = 0.0001; // 最小实体长度阈值，避免分母为零
+            
+            let shadowStrength = 0;
+            let entityLength = 0;
+
+            if (change > 0) {
+                // 阳线：实体长度 = 收盘价 - 开盘价
+                entityLength = kline.close - kline.open;
+                if (entityLength < minBody) {
+                    shadowStrength = (kline.high - kline.close) / minBody;
+                } else {
+                    shadowStrength = (kline.high - kline.close) / entityLength;
+                }
+            } else {
+                // 阴线：实体长度 = 开盘价 - 收盘价
+                entityLength = kline.open - kline.close;
+                if (entityLength < minBody) {
+                    shadowStrength = (kline.high - kline.open) / minBody;
+                } else {
+                    shadowStrength = (kline.high - kline.open) / entityLength;
+                }
+            }
+
+            return {
+                strength: shadowStrength,
+                isLongShadow: isFinite(shadowStrength) && shadowStrength > 0.8
+            };
+        }
+        
+        // 格式化时间为MM-dd hh:mm
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const day = date.getDate().toString().padStart(2, '0');
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            return `${month}-${day} ${hours}:${minutes}`;
+        }
+        
+        // 分析长上影线组合形态
+        function analyzeLongUpperShadowPattern(klines, minShadowCount) {
+            if (!klines || klines.length < 15) return [];
+            
+            const patterns = [];
+            const searchEndIndex = klines.length - 5;
+            
+            for (let i = 10; i <= searchEndIndex; i++) {
+                const a = klines[i];
+                const b = klines[i+1];
+                const c = klines[i+2];
+                const d = klines[i+3];
+                const e = klines[i+4];
+                
+                // 检查整体涨幅条件：(e的收盘价 - a的开盘价)/a的开盘价 > 2%
+                const totalChange = ((e.close - a.open) / a.open) * 100;
+                if (totalChange <= 2) continue;
+                
+                // 计算成交量条件：abcde中最高成交量 vs a前5-10根平均成交量
+                const volumes = [a.volume, b.volume, c.volume, d.volume, e.volume];
+                const maxVolume = Math.max(...volumes);
+                
+                // 计算a前第5根到第10根的平均成交量
+                let baseVolumeSum = 0;
+                let baseVolumeCount = 0;
+                for (let j = i-10; j <= i-5; j++) {
+                    if (j >= 0) {
+                        baseVolumeSum += klines[j].volume;
+                        baseVolumeCount++;
+                    }
+                }
+                const avgBaseVolume = baseVolumeCount > 0 ? baseVolumeSum / baseVolumeCount : 0;
+                
+                if (avgBaseVolume <= 0 || maxVolume <= avgBaseVolume * 5) continue;
+                
+                // 检查每根K线的上影线强度
+                const shadows = [
+                    calculateUpperShadowStrength(a),
+                    calculateUpperShadowStrength(b),
+                    calculateUpperShadowStrength(c),
+                    calculateUpperShadowStrength(d),
+                    calculateUpperShadowStrength(e)
+                ];
+                
+                // 统计长上影线数量
+                const longShadowCount = shadows.filter(s => s.isLongShadow).length;
+                if (longShadowCount < minShadowCount) continue;
+                
+                // 计算平均上影线强度
+                const validStrengths = shadows.filter(s => isFinite(s.strength)).map(s => s.strength);
+                const avgShadowStrength = validStrengths.length > 0 ? 
+                    validStrengths.reduce((sum, s) => sum + s, 0) / validStrengths.length : 0;
+                
+                // 计算形态强度
+                const strength = totalChange + (avgShadowStrength * 10) + (maxVolume / avgBaseVolume);
+                
+                patterns.push({
+                    aOpen: a.open,
+                    eClose: e.close,
+                    totalChange: totalChange,
+                    longShadowCount: longShadowCount,
+                    volumeMultiplier: maxVolume / avgBaseVolume,
+                    avgShadowStrength: avgShadowStrength,
+                    strength: strength,
+                    startIndex: i,
+                    startTime: a.timestamp,
+                    endTime: e.timestamp,
+                    timeRange: `${i+1}-${i+5}`
+                });
+            }
+            
+            return patterns;
+        }
+        
+        // 筛选单个交易对
+        async function scanSymbol(symbol, interval, limit, minShadowCount) {
+            if (!isScanning) return null;
+            
+            try {
+                const klines = await fetchKlineData(symbol, interval, limit);
+                if (!klines) return null;
+                
+                const patterns = analyzeLongUpperShadowPattern(klines, minShadowCount);
+                if (patterns.length === 0) return null;
+                
+                const ticker = await fetch24hrTicker(symbol);
+                if (!ticker) return null;
+                
+                return patterns.map(pattern => ({
+                    symbol: symbol,
+                    currentPrice: ticker.price,
+                    totalChange: pattern.totalChange,
+                    longShadowCount: pattern.longShadowCount,
+                    volumeMultiplier: pattern.volumeMultiplier,
+                    avgShadowStrength: pattern.avgShadowStrength,
+                    strength: pattern.strength,
+                    startTime: formatTime(pattern.startTime),
+                    endTime: formatTime(pattern.endTime),
+                    timeRange: pattern.timeRange,
+                    timestamp: formatTime(new Date())
+                }));
+            } catch (error) {
+                return null;
+            }
+        }
+        
+        // 开始筛选
+        async function startScanning() {
+            if (isScanning) return;
+            
+            isScanning = true;
+            $('#startBtn').prop('disabled', true);
+            $('#stopBtn').prop('disabled', false);
+            $('#resultsTable').hide();
+            $('#resultsInfo').hide();
+            
+            const interval = $('#klineInterval').val();
+            const limit = parseInt($('#klineLimit').val());
+            const minShadowCount = parseInt($('#minShadowCount').val());
+            const speed = $('#speedOption').val();
+            
+            try {
+                const symbols = await fetchFuturesSymbols();
+                if (symbols.length === 0) return;
+                
+                scannedCount = 0;
+                totalSymbols = symbols.length;
+                const results = [];
+                const concurrency = speed === 'fast' ? 10 : speed === 'medium' ? 5 : 2;
+                
+                updateStatus(`开始筛选 ${symbols.length} 个交易对...`);
+                
+                for (let i = 0; i < symbols.length; i += concurrency) {
+                    if (!isScanning) break;
+                    
+                    const batch = symbols.slice(i, i + concurrency);
+                    const batchPromises = batch.map(symbol => 
+                        scanSymbol(symbol, interval, limit, minShadowCount)
+                    );
+                    
+                    const batchResults = await Promise.all(batchPromises);
+                    const validResults = batchResults.filter(r => r !== null).flat();
+                    
+                    results.push(...validResults);
+                    scannedCount += batch.length;
+                    updateProgress(scannedCount, totalSymbols);
+                    updateStatus(`已扫描 ${scannedCount}/${totalSymbols}，找到 ${results.length} 个形态`);
+                    
+                    if (i + concurrency < symbols.length) {
+                        await new Promise(resolve => setTimeout(resolve, 200));
+                    }
+                }
+                
+                displayResults(results);
+                updateStatus(`筛选完成，找到 ${results.length} 个符合条件形态`);
+                
+            } catch (error) {
+                showError('筛选过程中出错: ' + error.message);
+            }
+            
+            isScanning = false;
+            $('#startBtn').prop('disabled', false);
+            $('#stopBtn').prop('disabled', true);
+        }
+        
+        // 显示结果
+        function displayResults(results) {
+            const tbody = $('#resultsBody');
+            tbody.empty();
+            
+            if (results.length === 0) {
+                $('#resultsInfo').html('未找到符合条件的形态').show();
+                return;
+            }
+            
+            // 按形态强度排序
+            results.sort((a, b) => b.strength - a.strength);
+			
+			//============================================================================================
+			$("#chart").click(function(){
+				startShow(results,$('#klineInterval').val())
+			})
+			
+			//============================================================================================
+			//============================================================================================
+            
+            results.forEach(result => {
+                const row = $('<tr></tr>');
+                row.append(`<td><a href="https://www.binance.com/zh-CN/futures/${result.symbol}" target="_blank" class="symbol-link">${result.symbol}</a></td>`);
+                row.append(`<td>$${result.currentPrice.toFixed(4)}</td>`);
+                row.append(`<td class="positive">+${result.totalChange.toFixed(2)}%</td>`);
+                row.append(`<td>${result.longShadowCount}/5</td>`);
+                row.append(`<td>${result.volumeMultiplier.toFixed(1)}x</td>`);
+                row.append(`<td>${result.strength.toFixed(2)}</td>`);
+                row.append(`<td>${result.startTime}</td>`);
+                row.append(`<td>${result.endTime}</td>`);
+                row.append(`<td>${result.timestamp}</td>`);
+                tbody.append(row);
+            });
+            
+            $('#resultsInfo').html(`找到 ${results.length} 个3of5连续长上影线形态（最小长上影线数: ${$('#minShadowCount').val()}，按形态强度排序）`).show();
+            $('#resultsTable').show();
+        }
+        
+        // 页面初始化
+        $(document).ready(function() {
+            $('#startBtn').click(startScanning);
+            $('#stopBtn').click(() => { isScanning = false; });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>币安永续合约24小时涨幅榜 (>2%)</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+	<link rel="stylesheet" href="show.css" />
+		
+    <style>
+		.chart-box {
+		    width: calc(32.5% - 4px);
+		}
+		body {
+		    font-family: Arial, sans-serif;
+		    margin: 20px;
+		    background-color: #121212; /* 原#f5f5f5 */
+		    color: #e0e0e0; /* 原#333 */
+		}
+		.container {
+		    margin: 0 auto;
+		    background-color: #1e1e1e; /* 原white */
+		    border-radius: 8px;
+		    box-shadow: 0 2px 4px rgba(0,0,0,0.3); /* 加深阴影 */
+		}
+		h1 {
+		    color: #f0f0f0; /* 原#333 */
+		    text-align: center;
+		    margin-bottom: 30px;
+		}
+		.filters {
+		    display: flex;
+		    flex-wrap: wrap;
+		    gap: 15px;
+		    margin-bottom: 20px;
+		    padding: 15px;
+		    background-color: #2d2d2d; /* 原#f9f9f9 */
+		    border-radius: 5px;
+		}
+		.filter-group {
+		    display: flex;
+		    flex-direction: column;
+		    min-width: 200px;
+		}
+		label {
+		    margin-bottom: 5px;
+		    font-weight: bold;
+		    color: #cccccc; /* 原#555 */
+		}
+		select, button {
+		    padding: 8px;
+		    border: 1px solid #424242; /* 原#ddd */
+		    border-radius: 4px;
+		    background-color: #2d2d2d; /* 为输入元素添加暗色背景 */
+		    color: #e0e0e0; /* 输入文字颜色 */
+		}
+		button {
+		    background-color: #1976d2; /* 原#007bff，调整为更深的蓝色 */
+		    color: white;
+		    cursor: pointer;
+		    border: none;
+		    transition: background-color 0.3s;
+		}
+		button:hover {
+		    background-color: #1565c0; /* 原#0056b3 */
+		}
+		button:disabled {
+		    background-color: #5a6268; /* 保持原禁用状态 */
+		    cursor: not-allowed;
+		}
+		.progress {
+		    margin: 15px 0;
+		    height: 20px;
+		    background-color: #2d3748; /* 原#e9ecef */
+		    border-radius: 4px;
+		    overflow: hidden;
+		}
+		.progress-bar {
+		    height: 100%;
+		    background-color: #1976d2; /* 与原按钮色统一 */
+		    width: 0%;
+		    transition: width 0.3s;
+		}
+		.status {
+		    margin: 10px 0;
+		    font-style: italic;
+		    color: #a0a0a0; /* 原#666 */
+		}
+		table {
+		    width: 100%;
+		    border-collapse: collapse;
+		    margin-top: 20px;
+		    font-size: 14px;
+		}
+		th, td {
+		    padding: 12px 15px;
+		    text-align: left;
+		    border-bottom: 1px solid #424242; /* 原#ddd */
+		}
+		th {
+		    background-color: #2d2d2d; /* 原#f8f9fa */
+		    font-weight: bold;
+		    color: #f0f0f0; /* 原#333 */
+		    position: sticky;
+		    top: 0;
+		    cursor: pointer;
+		}
+		th:hover {
+		    background-color: #363636; /* 原#e9ecef */
+		}
+		tr:hover {
+		    background-color: rgba(255, 255, 255, 0.05); /* 原#f1f1f1 */
+		}
+		.positive {
+		    color: #4caf50; /* 原#28a745，调整以适配暗背景 */
+		    font-weight: bold;
+		}
+		.negative {
+		    color: #f44336; /* 原#dc3545，调整以适配暗背景 */
+		}
+		.results-info {
+		    margin: 15px 0;
+		    font-weight: bold;
+		}
+		.loading {
+		    display: inline-block;
+		    width: 20px;
+		    height: 20px;
+		    border: 3px solid #2d2d2d; /* 原#f3f3f3 */
+		    border-top: 3px solid #1976d2; /* 与原按钮色统一 */
+		    border-radius: 50%;
+		    animation: spin 1s linear infinite;
+		    margin-right: 10px;
+		}
+		@keyframes spin {
+		    0% { transform: rotate(0deg); }
+		    100% { transform: rotate(360deg); }
+		}
+		.symbol-cell {
+		    font-weight: bold;
+		}
+		.error {
+		    color: #f44336; /* 原#dc3545 */
+		    background-color: rgba(244, 67, 54, 0.1); /* 原#f8d7da，调整为半透明深色 */
+		    padding: 10px;
+		    border-radius: 4px;
+		    margin: 10px 0;
+		}
+		.sort-indicator {
+		    margin-left: 5px;
+		}
+		.filter-highlight {
+		    background-color: rgba(255, 193, 7, 0.1); /* 原#fff3cd，调整为半透明深色 */
+		}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>币安永续合约24小时涨幅榜 (>2%)</h1>
+        
+        <div class="filters">
+            <div class="filter-group">
+                <label for="minGainFilter">最小涨幅筛选</label>
+                <select id="minGainFilter">
+                    <option value="2">> 2%</option>
+                    <option value="5">> 5%</option>
+                    <option value="10" selected>> 10%</option>
+                    <option value="0">显示全部</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="sortOption">排序方式</label>
+                <select id="sortOption">
+                    <option value="priceChangePercent_desc" selected>涨幅降序</option>
+                    <option value="priceChangePercent_asc">涨幅升序</option>
+                    <option value="volume_desc">成交量降序</option>
+                    <option value="volume_asc">成交量升序</option>
+                    <option value="symbol_asc">名称升序</option>
+                    <option value="symbol_desc">名称降序</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>&nbsp;</label>
+				<button id="start">start</button><button id="chart" style="margin-top: 5px;">K线图</button>
+                <button id="refreshBtn" class="hidden">刷新数据</button>
+                <button id="autoRefreshBtn hidden"  class="hidden" style="margin-top: 5px;">自动刷新: 关闭</button>
+            </div>
+        </div>
+		<div></div>
+        
+        <div class="progress">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        
+        <div class="status" id="status">准备就绪，点击刷新数据获取最新行情</div>
+        
+        <div id="errorContainer"></div>
+        
+        <div class="results-info" id="resultsInfo" style="display: none;"></div>
+        
+        <div style="overflow-x: auto;">
+            <table id="resultsTable" style="display: none;">
+                <thead>
+                    <tr>
+                        <th data-sort="symbol">交易对 <span class="sort-indicator">▼</span></th>
+                        <th data-sort="lastPrice">最新价格</th>
+                        <th data-sort="priceChange">价格变化</th>
+                        <th data-sort="priceChangePercent">24h涨幅</th>
+                        <th data-sort="highPrice">最高价</th>
+                        <th data-sort="lowPrice">最低价</th>
+                        <th data-sort="volume">24h成交量</th>
+                        <th data-sort="quoteVolume">成交额(USDT)</th>
+                        <th data-sort="closeTime">更新时间</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsBody">
+                    <!-- 结果将在这里动态生成 -->
+                </tbody>
+            </table>
+        </div>
+		<!-- echarts显示部分 -->
+		<div id="loadingIndicator" class="loadin"></div>
+		<div class="chart-container" id="chartContainer"></div>
+    </div>
+<script src="show.js"></script>
+    <script>
+        // 币安API基础URL
+        const BINANCE_FUTURES_API = 'https://fapi.binance.com/fapi/v1';
+        
+        // 全局变量
+        let isRefreshing = false;
+        let autoRefreshInterval = null;
+        let currentSort = 'priceChangePercent_desc';
+        let allTickers = [];
+        let filteredTickers = [];
+        let minGainFilter = 0; // 默认最小涨幅2%
+        
+        // 显示错误信息
+        function showError(message) {
+            const errorContainer = $('#errorContainer');
+            errorContainer.html(`<div class="error">${message}</div>`);
+            setTimeout(() => errorContainer.empty(), 5000);
+        }
+        
+        // 更新进度条
+        function updateProgress(percentage) {
+            $('#progressBar').css('width', percentage + '%');
+        }
+        
+        // 更新状态信息
+        function updateStatus(message, type = 'info') {
+            const statusElement = $('#status');
+            let icon = '';
+            
+            if (type === 'error') {
+                icon = '<span style="color: #dc3545;">✗ </span>';
+            } else if (type === 'success') {
+                icon = '<span style="color: #28a745;">✓ </span>';
+            } else if (type === 'loading') {
+                icon = '<span class="loading"></span>';
+            }
+            
+            statusElement.html(icon + message);
+        }
+        
+        // 获取币安永续合约交易对列表
+        async function fetchFuturesSymbols() {
+            try {
+                updateStatus('正在获取永续合约列表...', 'loading');
+                
+                const response = await $.ajax({
+                    url: `${BINANCE_FUTURES_API}/exchangeInfo`,
+                    method: 'GET',
+                    timeout: 10000
+                });
+                
+                const symbols = response.symbols
+                    .filter(symbol => 
+                        symbol.quoteAsset === 'USDT' && 
+                        symbol.status === 'TRADING' &&
+                        symbol.contractType === 'PERPETUAL'
+                    )
+                    .map(symbol => symbol.symbol);
+                
+                updateStatus(`找到 ${symbols.length} 个USDT永续合约`);
+                return symbols;
+            } catch (error) {
+                const errorMsg = `获取合约列表失败: ${error.statusText || error.message}`;
+                updateStatus(errorMsg, 'error');
+                showError(errorMsg);
+                return [];
+            }
+        }
+        
+        // 获取24小时行情数据
+        async function fetch24hrTickers() {
+            try {
+                updateStatus('正在获取24小时行情数据...', 'loading');
+                updateProgress(30);
+                
+                const response = await $.ajax({
+                    url: `${BINANCE_FUTURES_API}/ticker/24hr`,
+                    method: 'GET',
+                    timeout: 15000
+                });
+                
+                updateProgress(70);
+                
+                // 获取当前时间（用于筛选同一小时的数据）
+                const currentTime = new Date();
+                const currentHour = currentTime.getHours();
+                
+                // 过滤永续合约并应用筛选条件
+                const futuresTickers = response
+                    .filter(ticker => {
+                        // 确保是USDT永续合约
+                        if (!ticker.symbol.endsWith('USDT')) return false;
+                        
+                        // 解析数据
+                        const priceChangePercent = parseFloat(ticker.priceChangePercent);
+                        const closeTime = new Date(ticker.closeTime);
+                        const dataHour = closeTime.getHours();
+                        
+                        // 应用筛选条件：涨幅>2%且是当前小时的数据
+                        return priceChangePercent > minGainFilter && dataHour === currentHour;
+                    })
+                    .map(ticker => ({
+                        symbol: ticker.symbol,
+                        priceChange: parseFloat(ticker.priceChange),
+                        priceChangePercent: parseFloat(ticker.priceChangePercent),
+                        weightedAvgPrice: parseFloat(ticker.weightedAvgPrice),
+                        lastPrice: parseFloat(ticker.lastPrice),
+                        openPrice: parseFloat(ticker.openPrice),
+                        highPrice: parseFloat(ticker.highPrice),
+                        lowPrice: parseFloat(ticker.lowPrice),
+                        volume: parseFloat(ticker.volume),
+                        quoteVolume: parseFloat(ticker.quoteVolume),
+                        openTime: ticker.openTime,
+                        closeTime: ticker.closeTime,
+                        count: ticker.count
+                    }));
+                
+                updateStatus(`获取到 ${futuresTickers.length} 个符合条件交易对（涨幅>${minGainFilter}%且当前小时更新）`);
+                return futuresTickers;
+            } catch (error) {
+                const errorMsg = `获取行情数据失败: ${error.statusText || error.message}`;
+                updateStatus(errorMsg, 'error');
+                showError(errorMsg);
+                return [];
+            }
+        }
+        
+        // 格式化数字
+        function formatNumber(num, decimals = 2) {
+            if (num === undefined || num === null) return '0';
+            return num.toLocaleString('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+        
+        // 格式化成交量显示
+        function formatVolume(volume) {
+            if (volume >= 1000000) {
+                return (volume / 1000000).toFixed(2) + 'M';
+            } else if (volume >= 1000) {
+                return (volume / 1000).toFixed(2) + 'K';
+            }
+            return formatNumber(volume, 0);
+        }
+        
+        // 格式化时间显示
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString();
+        }
+        
+        // 排序数据
+        function sortTickers(tickers, sortOption) {
+            const [field, order] = sortOption.split('_');
+            
+            return tickers.sort((a, b) => {
+                let aVal = a[field];
+                let bVal = b[field];
+                
+                // 处理字符串排序
+                if (typeof aVal === 'string') {
+                    aVal = aVal.toUpperCase();
+                    bVal = bVal.toUpperCase();
+                }
+                
+                if (order === 'asc') {
+                    return aVal > bVal ? 1 : (aVal < bVal ? -1 : 0);
+                } else {
+                    return aVal < bVal ? 1 : (aVal > bVal ? -1 : 0);
+                }
+            });
+        }
+        
+        // 显示数据表格
+        function displayTickers(tickers) {
+            const resultsBody = $('#resultsBody');
+            resultsBody.empty();
+            
+            if (tickers.length === 0) {
+                $('#resultsInfo').html('未获取到符合条件的行情数据').show();
+                $('#resultsTable').hide();
+                return;
+            }
+			
+            
+            // 排序数据
+            const sortedTickers = sortTickers([...tickers], currentSort);
+			
+			$("#chart").click(function(){
+				startShow(sortedTickers,"1h")
+			})
+			
+            
+            // 生成表格行
+            sortedTickers.forEach(ticker => {
+                const row = $('<tr></tr>');
+                const changeClass = ticker.priceChangePercent >= 0 ? 'positive' : 'negative';
+                const changeSign = ticker.priceChangePercent >= 0 ? '+' : '';
+                
+                // 高亮显示涨幅较大的项目
+                if (ticker.priceChangePercent > 10) {
+                    row.addClass('filter-highlight');
+                }
+                
+                row.append(`<td class="symbol-cell">${ticker.symbol}</td>`);
+                row.append(`<td>$${formatNumber(ticker.lastPrice, 4)}</td>`);
+                row.append(`<td class="${changeClass}">${changeSign}$${formatNumber(ticker.priceChange, 4)}</td>`);
+                row.append(`<td class="${changeClass}">${changeSign}${formatNumber(ticker.priceChangePercent, 2)}%</td>`);
+                row.append(`<td>$${formatNumber(ticker.highPrice, 4)}</td>`);
+                row.append(`<td>$${formatNumber(ticker.lowPrice, 4)}</td>`);
+                row.append(`<td>${formatVolume(ticker.volume)}</td>`);
+                row.append(`<td>${formatVolume(ticker.quoteVolume)}</td>`);
+                row.append(`<td>${formatTime(ticker.closeTime)}</td>`);
+                
+                resultsBody.append(row);
+            });
+            
+            $('#resultsInfo').html(`共 ${tickers.length} 个交易对（涨幅>${minGainFilter}%且当前小时更新），数据更新时间: ${new Date().toLocaleString()}`).show();
+            $('#resultsTable').show();
+        }
+        
+        // 应用筛选条件
+        function applyFilters() {
+            if (allTickers.length === 0) return;
+            
+            const currentTime = new Date();
+            const currentHour = currentTime.getHours();
+            
+            filteredTickers = allTickers.filter(ticker => {
+                const closeTime = new Date(ticker.closeTime);
+                const dataHour = closeTime.getHours();
+                
+                return ticker.priceChangePercent > minGainFilter && dataHour === currentHour;
+            });
+            
+            displayTickers(filteredTickers);
+        }
+        
+        // 刷新数据
+        async function refreshData() {
+            if (isRefreshing) return;
+            
+            isRefreshing = true;
+            $('#refreshBtn').prop('disabled', true);
+            $('#errorContainer').empty();
+            
+            try {
+                // 更新最小涨幅筛选值
+                minGainFilter = parseFloat($('#minGainFilter').val());
+                
+                // 直接获取24小时行情数据（包含所有必要信息）
+                allTickers = await fetch24hrTickers();
+                
+                if (allTickers.length > 0) {
+                    filteredTickers = allTickers;
+                    displayTickers(filteredTickers);
+                    updateStatus(`数据刷新成功，找到 ${allTickers.length} 个符合条件交易对`, 'success');
+                } else {
+                    updateStatus('未获取到符合条件的数据', 'error');
+                }
+            } catch (error) {
+                updateStatus('数据刷新失败', 'error');
+            } finally {
+                isRefreshing = false;
+                $('#refreshBtn').prop('disabled', false);
+                updateProgress(100);
+            }
+        }
+        
+        // 切换自动刷新
+        function toggleAutoRefresh() {
+            const btn = $('#autoRefreshBtn');
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+                autoRefreshInterval = null;
+                btn.text('自动刷新: 关闭');
+                updateStatus('已关闭自动刷新');
+            } else {
+                autoRefreshInterval = setInterval(refreshData, 30000); // 30秒刷新
+                btn.text('自动刷新: 开启');
+                updateStatus('已开启自动刷新（30秒间隔）');
+            }
+        }
+        
+        // 表格排序
+        function setupTableSorting() {
+            $('th[data-sort]').click(function() {
+                const sortField = $(this).data('sort');
+                let newSort = '';
+                
+                // 确定新的排序方式
+                if (currentSort.startsWith(sortField)) {
+                    const [field, order] = currentSort.split('_');
+                    newSort = `${sortField}_${order === 'asc' ? 'desc' : 'asc'}`;
+                } else {
+                    newSort = `${sortField}_desc`;
+                }
+                
+                currentSort = newSort;
+                $('#sortOption').val(newSort);
+                
+                // 更新排序指示器
+                $('th .sort-indicator').html('');
+                $(this).find('.sort-indicator').html(currentSort.endsWith('asc') ? '▲' : '▼');
+                
+                if (filteredTickers.length > 0) {
+                    displayTickers(filteredTickers);
+                }
+            });
+        }
+        
+        // 页面加载完成后初始化
+        $(document).ready(function() {
+            // 绑定按钮事件
+            // $('#refreshBtn').click(refreshData);
+            // $('#autoRefreshBtn').click(toggleAutoRefresh);
+            
+            // 排序选项变化
+            $('#sortOption').change(function() {
+                currentSort = $(this).val();
+                if (filteredTickers.length > 0) {
+                    displayTickers(filteredTickers);
+                }
+            });
+            
+            // 筛选条件变化
+            // $('#minGainFilter').change(function() {
+            //     minGainFilter = parseFloat($(this).val());
+            //     if (allTickers.length > 0) {
+            //         applyFilters();
+            //     }
+            // });
+			
+			$("#start").click(refreshData)
+            
+            // 设置表格排序
+            setupTableSorting();
+            
+            updateStatus('准备就绪，点击刷新数据获取最新行情');
+            
+            // 页面加载后自动刷新一次
+            // setTimeout(refreshData, 1000);
+        });
+    </script>
+</body>
+</html>
