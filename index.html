@@ -1,20 +1,984 @@
 <!DOCTYPE html>
 <html>
-	<head>
-		<meta charset="utf-8">
-		<title></title>
-		<style>
-			body{ background-color: black;}
-			a{ display: inline-block; padding: 10px; margin: 20px; width: 100px; height: 80px; background-color: #851717; color: white;}
-		</style>
-	</head>
-	<body>
-		<a href="CIONSHOW3.html">看图模式</a>
-		<a href="AutoFindRatiosStorageShow.html">异动</a>
-		<a href="15M3Kup.html">连续上涨</a>
-		<a href="newCoinShow3.html">新币</a>
-		<a href="价格上涨过x.html">上涨过</a>
-		<a href="3of5-连续长上影线.html">上影线</a>
-		<a href="可交易涨幅版2.html">涨幅版</a>
-	</body>
+<head>
+    <meta charset="utf-8">
+    <title>A股filter+history</title>
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <style>
+        body { 
+            background: #111; 
+            color: #eee; 
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+        .contain-wrapper{
+            height: 1005px;
+            overflow-y: scroll;
+        }
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-start;
+        }
+        
+        .stock-card {
+            width: calc(33% - 5px);
+            min-width: 300px;
+            background: #0d0e14;
+            border-radius: 8px;
+            padding: 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            border: 1px solid #333;
+            animation: fadeIn 0.5s ease-in;
+            position: relative;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #333;
+        }
+        
+        .stock-code {
+            font-weight: bold;
+            font-size: 14px;
+            color: #4dabf7;
+        }
+        
+        .stock-name {
+            font-size: 12px;
+            color: #ccc;
+        }
+        
+        .shadow-signal {
+            font-size: 10px;
+            color: #ffa940;
+            background: rgba(255, 169, 64, 0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-left: 5px;
+        }
+        
+        .chart-container {
+            width: 100%;
+            height: 380px;
+            position: relative;
+        }
+        
+        .controls {
+            background: rgba(255,255,255, 0.15);;
+            padding: 5px 10px;
+            border-radius: 6px;
+            /* border: 1px solid #444; */
+            margin-bottom: 10px;
+        }
+        
+        .control-btn {
+			font-weight: bold;
+            background: #1890ff;
+            border: none;
+            color: white;
+			width: 100px;
+            padding: 5px 10px;
+            margin: 0 0px;
+			margin-left: 0px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+			    width: 80px;
+        }
+        
+        .control-btn:hover {
+            background: #40a9ff;
+        }
+        
+        .control-btn:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        
+        .progress-info {
+            color: #ccc;
+            font-size: 12px;
+            margin-top: 6px;
+            text-align: center;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .batch-info {
+            color: #4dabf7;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        
+        .filter-select {
+            background: #333;
+            border: 1px solid #555;
+            color: #eee;
+            padding: 5px 10px;
+            border-radius: 0px;
+            /* margin: 0 10px; */
+            font-size: 14px;
+        }
+        
+        .filter-label {
+            color: #ccc;
+            font-size: 14px;
+            margin-right: 5px;
+        }
+        #numK{
+			margin-left: 40px;
+		}
+        .stats-info {
+			font-size: 13px;
+			/* margin-top: 8px; */
+			margin-left: 5px;
+			background: #4CAF50;
+			color: #fff;
+			border-radius: 20px;
+			padding: 3px 5px;
+			font-weight: bold;
+        }
+        
+        .control-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0px;
+            flex-wrap: wrap;
+        }
+        
+        .history-controls {
+            display: flex;
+            align-items: center;
+            gap: 0px;
+            margin-left: auto;
+        }
+        
+        .history-input {
+            background: #333;
+            border: 1px solid #555;
+            color: #eee;
+            padding: 7px 10px;
+            /* border-radius: 4px; */
+            width: 150px;
+            font-size: 12px;
+			margin-left: 20px;
+        }
+        
+        .checkbox-container {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            z-index: 10;
+        }
+        
+        .stock-checkbox {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <div class="control-row">
+			
+            <div class="filter-label">筛选类型:</div>
+            <select id="shadowType" class="filter-select">
+				<option value="total">总览</option>
+                <option value="lower">长下影线</option>
+                <option value="upper">长上影线</option>
+				<option value="rise5">上涨5%</option>
+				<option value="lowAnti">低开反包</option>
+            </select>
+			<select id="days" class="filter-select" style="padding: 5px; width: 50px;">
+			    <option value="" selected disabled>day-number</option>
+			    <option value="1">1</option>
+			    <option value="2">2</option>
+			    <option value="3" selected>3</option>
+			    <option value="5">5</option>
+			    <option value="10">10</option>
+			    <option value="30">30</option>
+			</select>
+            <button class="control-btn" id="loadBtn" style="background-color: #951e16;">Result</button>
+            <div class="stats-info">
+                <span id="loading">0</span> / <span id="loading2"></span>
+            </div>
+            
+			<select id="numK" class="filter-select">
+                <option value="" selected disabled>K-num</option>
+                <option value="10">10根</option>
+                <option value="20">20根</option>
+                <option value="30">30根</option>
+                <option value="50">50根</option>
+                <option value="70">70根</option>
+                <option value="100">100根</option>
+            </select>
+            
+            <div class="history-controls">
+				<div class="filter-label">History:</div>
+                <select id="historySelect" class="filter-select">
+                    <option value="">data</option>
+                </select>
+                <button class="control-btn" id="loadHistoryBtn" style="background-color: #06dac2;;">load</button>
+                <button class="control-btn" id="deleteHistoryBtn" style="background-color: #da9906;;">delete</button>
+                <input type="text" id="saveNameInput" class="history-input" placeholder="input new name">
+                <button class="control-btn" id="saveDataBtn" style="background-color: #0696d3;">save</button>
+            </div>
+        </div>
+        
+    </div>
+    <div class="contain-wrapper">
+        <div class="container" id="stockContainer"></div>
+    </div>
+
+<script>
+$(document).ready(function() {
+	    
+    let originalStockData = [];
+    let filteredStocks = [];
+    let displayedStocks = 0;
+    let isPlaying = false;
+    let addInterval = null;
+    let currentBatch = 0;
+    const BATCH_SIZE = 100;
+    const DETECTION_DAYS = 3;
+    let selectedStocks = new Set(); // 存储选中的股票代码
+    
+    // 初始化历史数据选择框
+    initHistorySelect();
+	
+	loadInitialStockData(); 
+    
+    // 加载按钮事件
+    $('#loadBtn').click(function() {
+		// $("#stockContainer").empty();
+		$(".stock-card").remove()
+        $('#loading').html('正在请求股票数据...');
+        // loadStockData();
+		// 筛选具有影线形态的股票
+		filterShadowLineStocks();
+    });
+    
+    // 历史数据加载按钮事件
+    $('#loadHistoryBtn').click(function() {
+		$("#stockContainer").empty()
+        const selectedName = $('#historySelect').val();
+        if (selectedName) {
+            loadHistoryData(selectedName);
+        } else {
+            alert('请选择要加载的历史数据');
+        }
+    });
+    
+    // 删除历史数据按钮事件
+    $('#deleteHistoryBtn').click(function() {
+        const selectedName = $('#historySelect').val();
+        if (selectedName) {
+            deleteHistoryData(selectedName);
+        } else {
+            alert('请选择要删除的历史数据');
+        }
+    });
+    
+    // 保存数据按钮事件
+    $('#saveDataBtn').click(function() {
+        const saveName = $('#saveNameInput').val().trim();
+        if (saveName && selectedStocks.size > 0) {
+            saveHistoryData(saveName);
+        } else {
+            alert('请输入保存名称并至少选择一个股票');
+        }
+    });
+    
+    // K线数量选择事件
+    $("#numK").change(function(){
+        const totalCount = 100;
+        const N = parseInt($(this).val());
+        const start = totalCount > N ? 100 - (N/totalCount*100) : 0;
+        const end = 100;
+        
+        $('.chart-container').each(function(i, el) {
+            var $chart = $(this)[0];
+            var chart = echarts.init($chart);
+            chart.dispatchAction({ type: 'dataZoom', start, end });
+        });
+    });
+	
+	// 新增：初始化加载股票数据的函数
+	function loadInitialStockData() {
+		$.getJSON("filter_kline_result100.txt", function(data) {
+			originalStockData = data;
+			$('#loading2').html('total:'+data.length);
+		}).fail(function(jqXHR, textStatus, errorThrown) {
+			console.error("初始数据请求失败: " + textStatus);
+			$('#loading').html('基础数据加载失败，请检查网络连接和文件路径');
+		});
+	}
+    
+    // 初始化历史数据选择框
+    function initHistorySelect() {
+        const historyData = getHistoryData();
+        const select = $('#historySelect');
+        select.empty();
+        select.append('<option value="">history-data</option>');
+        
+        historyData.forEach(item => {
+            select.append(`<option value="${item.name}">${item.name} (${item.code.length}只)</option>`);
+        });
+    }
+    
+    // 获取历史数据
+    function getHistoryData() {
+        const data = localStorage.getItem('stockHistoryData');
+        return data ? JSON.parse(data) : [];
+    }
+    
+    // 保存历史数据
+    function saveHistoryData(saveName) {
+        const historyData = getHistoryData();
+        
+        // 检查名称是否已存在
+        if (historyData.some(item => item.name === saveName)) {
+            if (!confirm(`名称"${saveName}"已存在，是否覆盖？`)) {
+                return;
+            }
+            // 删除已存在的记录
+            const newData = historyData.filter(item => item.name !== saveName);
+            localStorage.setItem('stockHistoryData', JSON.stringify(newData));
+        }
+        
+        // 添加新记录
+        const newRecord = {
+            name: saveName,
+            code: Array.from(selectedStocks)
+        };
+        
+        historyData.push(newRecord);
+        localStorage.setItem('stockHistoryData', JSON.stringify(historyData));
+        
+        // 更新选择框
+        initHistorySelect();
+        $('#saveNameInput').val('');
+        selectedStocks.clear();
+        alert(`数据保存成功：${saveName} (${newRecord.code.length}只股票)`);
+    }
+    
+    // 加载历史数据
+    function loadHistoryData_old(selectedName) {
+        const historyData = getHistoryData();
+        const selectedData = historyData.find(item => item.name === selectedName);
+        
+        if (selectedData) {
+            $('#loading').html(`正在加载历史数据：${selectedName}...`);
+            
+            // 清空当前容器
+            $('#stockContainer').empty();
+            displayedStocks = 0;
+            
+            // 根据股票代码筛选数据
+            filteredStocks = originalStockData.filter(stock => 
+                selectedData.code.includes(stock.code)
+            );
+            
+            if (filteredStocks.length > 0) {
+                $('#loading').html(`加载历史数据完成！共 ${filteredStocks.length} 只股票`);
+                startBatchLoading();
+            } else {
+                $('#loading').html('未找到对应的股票数据');
+            }
+        }
+    }
+	
+	// 修改后的历史数据加载函数
+	function loadHistoryData(selectedName) {
+
+		const historyData = getHistoryData();
+		const selectedData = historyData.find(item => item.name === selectedName);
+
+		if (selectedData) {
+			$('#loading').html(`正在加载历史数据：${selectedName}...`);
+			$('#stockContainer').empty();
+			displayedStocks = 0;
+
+			filteredStocks = originalStockData.filter(stock => 
+				selectedData.code.includes(stock.code)
+			);
+
+			if (filteredStocks.length > 0) {
+				$('#loading').html(`history: ${filteredStocks.length} `);
+				startBatchLoading();
+			} else {
+				$('#loading').html('error');
+			}
+		}
+	}
+    
+    // 删除历史数据
+    function deleteHistoryData(selectedName) {
+        if (confirm(`确定要删除"${selectedName}"的历史数据吗？`)) {
+            const historyData = getHistoryData();
+            const newData = historyData.filter(item => item.name !== selectedName);
+            localStorage.setItem('stockHistoryData', JSON.stringify(newData));
+            
+            // 更新选择框
+            initHistorySelect();
+            alert(`历史数据"${selectedName}"已删除`);
+        }
+    }
+    
+    
+    // 筛选影线形态股票
+    function filterShadowLineStocks() {
+		
+        filteredStocks = [];
+        const shadowType = $('#shadowType').val();
+		
+		if(shadowType === 'total'){
+			filteredStocks=originalStockData;
+		}else{
+			originalStockData.forEach(stock => {
+				if (hasShadowLineInLast3Days(stock, shadowType)) {
+					filteredStocks.push(stock);
+				}
+			});
+		}
+        
+       
+        
+        $('#totalCount').text(filteredStocks.length);
+        $('#totalBatches').text(Math.ceil(filteredStocks.length / BATCH_SIZE));
+        
+        if (filteredStocks.length > 0) {
+            $('#loading').html(`filter: ${filteredStocks.length}`);
+            // 直接开始加载
+            startBatchLoading();
+        } else {
+            $('#loading').html(`noData`);
+        }
+    }
+    
+    // 判断股票在最近3天内是否出现影线形态
+    function hasShadowLineInLast3Days(stock, shadowType) {
+        if (!stock.kline || stock.kline.length < 1) {
+            return false;
+        }
+        var days=parseInt($("#days").val());
+        // 取最近3天的数据（或所有可用数据如果少于3天）
+		// 选择下影线
+		if(shadowType === 'lower') {
+			const recentData = stock.kline.slice(-(days+1));
+			for (let i = 1; i < recentData.length; i++) {
+				const today = recentData[i]; 
+				const yesterday = recentData[i-1]; 
+				if (isDown(yesterday) && hasLongLowerShadow(today)) {
+					return true;
+				}
+			}
+		}else if (shadowType === 'upper') {
+			const recentData = stock.kline.slice(-(days+1));
+			for (let i = 1; i < recentData.length; i++) {
+				const today = recentData[i]; 
+				const yesterday = recentData[i-1]; 
+				if (isDown(yesterday) && hasLongUpperShadow(today)) {
+					return true;
+				}
+			}
+		}else if(shadowType ==="rise5"){
+			const recentData = stock.kline.slice(-(days));
+			for (let i = 0; i < recentData.length; i++) {
+				const today = recentData[i]; 
+				if (rise5(today)) {
+					return true;
+				}
+			}
+		}else if(shadowType ==="lowAnti"){
+			const recentData = stock.kline.slice(-(days+1));
+			for (let i = 1; i < recentData.length; i++) {
+				const today = recentData[i]; 
+				const yesterday = recentData[i-1];
+				if (lowAnti(today,yesterday)) {
+					return true;
+				}
+			}
+		}
+        
+        return false;
+    }
+    
+    // 判断是否下跌上涨
+    function isDown(candle){ 
+        return candle.c < candle.o;
+    }
+    
+    function isUp(candle){
+        return candle.c > candle.o;
+    }
+	//上涨超5%
+	function rise5(candle){
+		return (candle.c-candle.o)/candle.o>=0.05
+	}
+    
+    // 判断是否具有长下影线（可以是十字星）
+    function hasLongLowerShadow(candle) {
+        const body = Math.abs(candle.c - candle.o);
+        const upperShadow = candle.h - Math.max(candle.o, candle.c);
+        const lowerShadow = Math.min(candle.o, candle.c) - candle.l;
+        
+        // 实体较小（十字星特征）或正常实体
+        const isSmallBody = body / ((candle.h + candle.l) / 2) < 0.02;
+        const hasSubstantialBody = body > 0;
+        
+        // 下影线长度至少是实体的3倍，且明显长于上影线
+        const hasLongLowerShadow = lowerShadow > 0 && 
+                                  lowerShadow >= body * 3 && 
+                                  lowerShadow > upperShadow * 2;
+        
+        return hasSubstantialBody && hasLongLowerShadow;
+    }
+    
+    // 判断是否具有长上影线（下影线很短）
+    function hasLongUpperShadow(candle) {
+        const body = Math.abs(candle.c - candle.o);
+        const upperShadow = candle.h - Math.max(candle.o, candle.c);
+        const lowerShadow = Math.min(candle.o, candle.c) - candle.l;
+        
+        // 实体较小或正常实体
+        const hasSubstantialBody = body > 0;
+        
+        // 上影线长度至少是实体的3倍，且下影线很短（不超过上影线的1/3）
+        const hasLongUpperShadow = upperShadow > 0 && 
+                                  upperShadow >= body * 3 && 
+                                  lowerShadow <= upperShadow / 3;
+        
+        return hasSubstantialBody && hasLongUpperShadow;
+    }
+	
+	//低开反包
+	function lowAnti(today,yesterday){
+		return isDown(yesterday)&& isUp(today)&& today.o<yesterday.c && today.c>yesterday.o
+	}
+    
+    // 开始批次加载
+    function startBatchLoading() {
+        isPlaying = true;
+        clearInterval(addInterval);
+        
+        // 一次性加载所有股票
+        loadAllStocks();
+    }
+    
+    // 一次性加载所有股票
+    function loadAllStocks() {
+        // if (displayedStocks >= filteredStocks.length) return;
+        const startIndex = displayedStocks;
+        const endIndex = filteredStocks.length;
+        // for (let i = startIndex; i < endIndex; i++) {
+        //     addStockCard(i);
+        // }
+		var timerX,idxx=0;
+		timerX=setInterval(function(){
+			if(idxx<endIndex){
+				addStockCard(idxx)
+				idxx++;
+				$("#loading").html(idxx+1)
+			}else{
+				clearInterval(timerX);
+				
+				// $(".chart-container").on("click", ".chart-box .save", function() {
+				// 	boxHighlight($(this))
+				//     localCheck($(this))
+				// });
+				// autoRecheck();
+			}
+		},10)
+		
+		
+    }
+    
+	//添加图表
+    function addStockCard(index) {
+        if (index >= filteredStocks.length) return;
+        
+        const stock = filteredStocks[index];
+        const cardId = `stock-${index}`;
+        
+        // 标记影线形态出现的位置
+        const shadowLineInfo ="x";// findShadowLinePosition(stock);
+        
+        const cardHTML = `
+            <div class="stock-card" id="${cardId}">
+                <div class="checkbox-container">
+                    <input type="checkbox" class="stock-checkbox" data-code="${stock.code}" onchange="handleStockCheckbox(this)">
+                </div>
+                <div class="stock-header">
+                    <div>
+                        <span class="stock-code">${stock.code || `股票${index + 1}`}</span>
+                        <span class="stock-name">${stock.name || '未知名称'}</span>
+                        
+                    </div>
+                    <span style="font-size:10px; color:#888;">#${index + 1}</span>
+                </div>
+                <div class="chart-container" id="chart-${index}"></div>
+            </div>
+        `;
+        
+        $('#stockContainer').append(cardHTML);
+        
+        // 绘制合并图表
+        drawCombinedChart(index, stock);
+    }
+    
+    // 处理股票复选框选择
+    window.handleStockCheckbox = function(checkbox) {
+        const stockCode = checkbox.getAttribute('data-code');
+        if (checkbox.checked) {
+            selectedStocks.add(stockCode);
+        } else {
+            selectedStocks.delete(stockCode);
+        }
+        updateSelectedCount();
+    };
+    
+    // 更新选中股票数量显示
+    function updateSelectedCount() {
+        const selectedCount = selectedStocks.size;
+        $('#saveDataBtn').text(`save(${selectedCount})`);
+    }
+    
+ 
+    
+    function drawCombinedChart(index, stock) {
+		const chart = echarts.init(document.getElementById(`chart-${index}`));
+        const dates = stock.kline.map(x => x.d);
+        const values = stock.kline.map(x => [x.o, x.c, x.l, x.h]);
+        const volumes = stock.kline.map(x => x.v);
+		const m30=stock.kline.map(x => x.m30);
+		const m10=stock.kline.map(x => x.m10);
+		const m5=stock.kline.map(x => x.m5);
+		// console.log(values)
+		chart.lastprice=values[values.length-1][1]; 
+		// console.log(chart.lastprice)
+        // 创建合并的option
+        const option = {
+            backgroundColor: 'transparent',
+            animation: false,
+            axisPointer: {
+                link: { xAxisIndex: 'all' },
+                label: {
+                    backgroundColor: '#6a7985'
+                }
+            },
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: {
+                    type: 'cross',
+                    link: { xAxisIndex: 'all' },
+                    lineStyle: {
+                        color: '#465166',
+                        width: 1
+                    }
+                },
+                backgroundColor: 'rgba(0,0,0,0.8)',
+                borderWidth: 0,
+                textStyle: {
+                    color: '#fff',
+					fontSize:10
+                },
+                padding: [2, 2],
+                formatter: function(params) {
+                	// console.log(params)				    
+                	const data = params[0].value;
+                	const date=params[0].axisValue;
+                	var per=parseInt((data[2]-data[1])/data[1]*1000)/10;
+                	return [
+                		date+'<br>',
+                		"涨幅："+per+"%"
+                	].join('');
+                }
+            },
+            grid: [
+                {
+                    left: '6%',
+                    right: '3%',
+                    top: '3%',
+                    height: '70%',
+                    containLabel: false
+                },
+                {
+                    left: '6%',
+                    right: '3%',
+                    top: '75%',
+                    height: '18%',
+                    containLabel: false
+                }
+            ],
+            xAxis: [
+                {
+                    type: 'category',
+                    data: dates,
+                    boundaryGap: true,
+                    axisLine: { onZero: false, lineStyle: { color: '#465166' } },
+                    axisLabel: {
+                        color: '#999',
+                        fontSize: 9,
+                        interval: Math.ceil(dates.length / 6)
+                    },
+                    splitLine: { show: false },
+                    axisTick: { show: false },
+                    splitArea: { show: false },
+                    axisPointer: {
+                        label: {
+                            show: false,
+                            textStyle: {
+                                color: '#fff',
+                                fontSize: 12,
+                            },
+                            backgroundColor: 'rgba(0,0,0,0.2)',
+                            padding: [1, 1],
+                        },
+                    },
+                },
+                {
+                    type: 'category',
+                    gridIndex: 1,
+                    data: dates,
+                    boundaryGap: true,
+                    axisLine: { onZero: false, lineStyle: { color: '#465166' } },
+                    axisLabel: { show: false },
+                    splitLine: { show: false },
+                    axisTick: { show: false },
+                    axisPointer: {
+                        label: {
+                            show: false
+                        }
+                    }
+                }
+            ],
+            yAxis: [
+                {
+                    scale: true,
+                    splitNumber: 6,
+                    axisLine: { show: false },
+                    axisLabel: {
+                        color: '#fff',
+                        fontSize: 12,
+						fontWeight:"bold"
+                        // inside: true
+                    },
+                    splitLine: {
+                        show: true,
+                        lineStyle: {
+                            color: '#222',
+                            type: 'dashed'
+                        }
+                    },
+                    axisTick: { show: false },
+                    z: 1,
+                    axisPointer: {
+                        label: {
+                            textStyle: {
+                                color: '#fff',
+                                fontSize: 12,
+                            },
+                            backgroundColor: 'rgba(0,0,0,0.9)',
+                            padding: [5, 1],
+							formatter:function(params){
+								// console.log(params);
+								var per=parseInt((params.value-chart.lastprice)/chart.lastprice*1000)/10;
+								// console.log(per)
+								return per+"%"
+							}
+                        },
+                    },
+                },
+                {
+                    scale: true,
+                    gridIndex: 1,
+                    splitNumber: 2,
+                    axisLine: { show: false },
+                    axisLabel: {
+						show:false,
+                        color: '#fff',
+                        fontSize: 12,
+                    	fontWeight:"bold"
+                        // inside: true
+                    },
+                    splitLine: { show: false },
+                    axisTick: { show: false }
+                }
+            ],
+            dataZoom: [
+                {
+                    type: 'inside',
+                    xAxisIndex: [0, 1],
+                    start: 30,
+                    end: 100,
+                    zoomLock: false,
+                    filterMode: 'filter'
+                }
+            ],
+			
+			legend: {
+			    top: 2,
+			    left: 'center',
+			    itemWidth: 0,      // 隐藏默认 icon
+			    itemHeight: 0,
+			    data: ['MA5', 'MA10', 'MA30'],
+			    formatter: function (name) {
+			        return `{${name}| ${name} }`;
+			    },
+			
+			    textStyle: {
+			        fontSize: 9,
+			        rich: {
+			            MA5: {
+			                color: '#fff',
+			                backgroundColor: '#90d048',
+			                padding: [2, 4],
+			                borderRadius: 3
+			            },
+			            MA10: {
+			                color: '#fff',
+			                backgroundColor: '#e6b734',
+			                padding: [2, 4],
+			                borderRadius: 3
+			            },
+			            MA30: {
+			                color: '#fff',
+			                backgroundColor: '#c23f28',
+			                padding: [2, 4],
+			                borderRadius: 3
+			            }
+			        }
+			    },
+				legend: {
+				    selectedMode: true,      // 保持默认：点击隐藏/显示
+				    inactiveColor: '#555'    // ⭐ 未选中的 legend 颜色
+				}
+			},
+            series: [
+                {
+                    name: 'K线',
+                    type: 'candlestick',
+                    data: values,
+                    itemStyle: {
+                        color: "#c22a1f",
+                        color0: "#13b11e",
+                        borderColor: "#c22a1f",//"#ef232a",
+                        borderColor0: "#13b11e",//"#14b143",
+                        borderWidth: 2
+                    },
+					markLine: {
+						silent: true,        // 不响应鼠标事件（非常重要）
+						symbol: 'none',      // 不要两端的小箭头
+						lineStyle: {
+						    type: 'dashed',    // 虚线
+						    width: 1,
+						    color: 'rgba(255,255,0,0.3)'
+						},
+						label: {
+						    show: true,
+						    position:"start",// 'insideStartTop',
+						    // formatter: lastprice,
+						    color: '#ff0',
+							fontWeight:"bold",
+						    backgroundColor: 'rgba(0,0,0,0.9)',
+						    padding: [5,0],
+							fontSize:10,
+							formatter:function(params){
+								// console.log(num)
+								return params.value
+							}
+						},
+						data: [{
+							yAxis: chart.lastprice
+						}]
+					}
+                },
+                {
+                    name: '成交量',
+                    type: 'bar',
+                    xAxisIndex: 1,
+                    yAxisIndex: 1,
+                    data: volumes.map((vol, idx) => {
+                        return {
+                            value: vol,
+                            itemStyle: {
+                                color: values[idx][1] >= values[idx][0] ? "#c22a1f" : "#13b11e"
+                            }
+                        };
+                    }),
+                    barMaxWidth: '60%'
+                },
+				{
+					name: 'MA5',
+					type: 'line',
+					data: m5,
+					smooth: true,
+					showSymbol: false,
+					// silent: true,
+					lineStyle: { width: 0.5,color:'#90d048'}
+				},
+				{
+					name: 'MA10',
+					type: 'line',
+					data: m10,
+					smooth: true,
+					showSymbol: false,
+					// silent: true,
+					lineStyle: { width: 0.5,color:'#e6b734'}
+				},
+				{
+					name: 'MA30',
+					type: 'line',
+					data: m30,
+					smooth: true,
+					showSymbol: false,
+					// silent: true,
+					lineStyle: { width: 0.5,color:'#c23f28'}
+				},
+            ]
+        };
+        
+        
+        chart.setOption(option);
+        
+        // 窗口大小变化时重绘
+        $(window).resize(function() {
+            chart.resize();
+        });
+    }
+    
+    // 窗口大小变化时重绘所有图表
+    $(window).resize(function() {
+        for (let i = 0; i < displayedStocks; i++) {
+            const chart = echarts.getInstanceByDom(document.getElementById(`chart-${i}`));
+            if (chart) chart.resize();
+        }
+    });
+});
+</script>
+
+</body>
 </html>
